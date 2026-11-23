@@ -193,6 +193,19 @@
                 app:singleSelection="true" />
 
             <TextView
+                android:id="@+id/btnAddGenre"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="20dp"
+                android:text="+ Добавить жанр"
+                android:textColor="@color/colorAccent"
+                android:textSize="14sp"
+                android:padding="8dp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="СТАТУС ПРОСМОТРА"

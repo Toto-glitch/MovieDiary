@@ -61,6 +61,7 @@ class AddMovieFragment : Fragment(R.layout.fragment_add_movie) {
         val btnCancel = view.findViewById<TextView>(R.id.btnCancel)
         val btnSave = view.findViewById<TextView>(R.id.btnSave)
         val btnSearchPoster = view.findViewById<TextView>(R.id.btnSearchPoster)
+        val btnAddGenre = view.findViewById<TextView>(R.id.btnAddGenre)
         val progressSearch = view.findViewById<ProgressBar>(R.id.progressSearch)
         val posterImage = view.findViewById<ImageView>(R.id.posterImage)
         val posterPlaceholder = view.findViewById<View>(R.id.posterPlaceholder)
@@ -136,25 +137,93 @@ class AddMovieFragment : Fragment(R.layout.fragment_add_movie) {
         }
 
         viewModel.allGenres.observe(viewLifecycleOwner) { genres ->
-            if (chipGroup.childCount == 0) {
-                genres.forEach { genre ->
-                    val chip = Chip(requireContext()).apply {
-                        text = genre.name
-                        isCheckable = false
-                        isClickable = true
-                        setChipBackgroundColorResource(R.color.colorSurface)
-                        setTextColor(ContextCompat.getColor(requireContext(), R.color.colorTextPrimary))
-                        chipStrokeWidth = 1f
-                        setChipStrokeColorResource(R.color.colorBorder)
-                        checkedIcon = null
-                        tag = genre.id
-                    }
-                    chip.setOnClickListener { selectGenreChip(chip, genre.id) }
-                    chipGroup.addView(chip)
+
+            val genreToSelect = selectedGenreId ?: editingMovie?.genreId
+
+            chipGroup.removeAllViews()
+
+            genres.forEach { genre ->
+                val chip = Chip(requireContext()).apply {
+                    text = genre.name
+                    isCheckable = false
+                    isClickable = true
+                    setChipBackgroundColorResource(R.color.colorSurface)
+                    setTextColor(
+                        ContextCompat.getColor(
+                            requireContext(),
+                            R.color.colorTextPrimary
+                        )
+                    )
+                    chipStrokeWidth = 1f
+                    setChipStrokeColorResource(R.color.colorBorder)
+                    checkedIcon = null
+                    tag = genre.id
+                }
+
+                chip.setOnClickListener {
+                    selectGenreChip(chip, genre.id)
+                }
+
+                chipGroup.addView(chip)
+
+                if (genre.id == genreToSelect) {
+                    selectGenreChip(chip, genre.id)
                 }
             }
-            editingMovie?.let { m ->
-                chipGroup.findViewWithTag<Chip>(m.genreId)?.let { selectGenreChip(it, m.genreId) }
+
+            btnAddGenre.setOnClickListener {
+
+                val input = EditText(requireContext()).apply {
+                    hint = "Введите название жанра"
+                    setSingleLine(true)
+                    textSize = 16f
+                    setPadding(24, 24, 24, 24)
+                }
+
+                val show = AlertDialog.Builder(requireContext())
+                    .setTitle("Новый жанр")
+                    .setView(input, 32, 12, 32, 16)
+                    .setPositiveButton("Добавить") { _, _ ->
+
+                        val genreName = input.text.toString().trim()
+
+                        if (genreName.isEmpty()) {
+                            Toast.makeText(
+                                requireContext(),
+                                "Введите название жанра",
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            return@setPositiveButton
+                        }
+
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                val genre = viewModel.getOrCreateGenre(genreName)
+
+                                selectedGenreId = genre.id
+
+                                chipGroup.findViewWithTag<Chip>(genre.id)?.let {
+                                    selectGenreChip(it, genre.id)
+                                }
+
+                                Toast.makeText(
+                                    requireContext(),
+                                    "Жанр добавлен",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+
+                            } catch (e: Exception) {
+                                Toast.makeText(
+                                    requireContext(),
+                                    "Не удалось добавить жанр",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                    .setNegativeButton("Отмена", null)
+                    .show()
             }
         }
 
@@ -190,12 +259,35 @@ class AddMovieFragment : Fragment(R.layout.fragment_add_movie) {
             return hours * 60 + minutes
         }
 
-        fun applyFilm(film: FilmItem) {
-            (film.nameRu ?: film.nameEn)?.let { etTitle.setText(it) }
-            film.year?.toIntOrNull()?.let { etYear.setText(it.toString()) }
-            parseFilmLength(film.filmLength)?.let { etDuration.setText(it.toString()) }
+        suspend fun applyFilm(film: FilmItem) {
+            (film.nameRu ?: film.nameEn)?.let {
+                etTitle.setText(it)
+            }
+
+            film.year?.toIntOrNull()?.let {
+                etYear.setText(it.toString())
+            }
+
+            parseFilmLength(film.filmLength)?.let {
+                etDuration.setText(it.toString())
+            }
+
             showPoster(film.posterUrl)
-            film.genres?.firstOrNull { g -> g.genre != null && selectGenreByName(g.genre) }
+
+            val firstGenre = film.genres
+                ?.firstOrNull()
+                ?.genre
+                ?.trim()
+
+            if (!firstGenre.isNullOrBlank()) {
+                val genre = viewModel.getOrCreateGenre(firstGenre)
+
+                selectedGenreId = genre.id
+
+                chipGroup.findViewWithTag<Chip>(genre.id)?.let {
+                    selectGenreChip(it, genre.id)
+                }
+            }
         }
 
         fun showResultsDialog(films: List<FilmItem>) {
@@ -205,7 +297,11 @@ class AddMovieFragment : Fragment(R.layout.fragment_add_movie) {
             }.toTypedArray()
             AlertDialog.Builder(requireContext())
                 .setTitle("Выберите фильм")
-                .setItems(titles) { _, which -> applyFilm(shown[which]) }
+                .setItems(titles) { _, which ->
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        applyFilm(shown[which])
+                    }
+                }
                 .setNegativeButton("Отмена", null)
                 .show()
         }

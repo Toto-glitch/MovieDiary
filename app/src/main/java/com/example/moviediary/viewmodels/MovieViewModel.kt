@@ -44,6 +44,28 @@ class MovieViewModel(app: Application) : AndroidViewModel(app) {
         linkTags(movieId, tagNames)
     }
 
+    suspend fun getOrCreateGenre(name: String): Genre {
+        val normalizedName = name.trim()
+
+        require(normalizedName.isNotEmpty()) {
+            "Название жанра не может быть пустым"
+        }
+
+        val existingGenre = genreDao.getAllGenresOnce()
+            .firstOrNull {
+                it.name.equals(normalizedName, ignoreCase = true)
+            }
+
+        if (existingGenre != null) {
+            return existingGenre
+        }
+
+        val newGenre = Genre(name = normalizedName)
+        val newId = genreDao.insert(newGenre)
+
+        return newGenre.copy(id = newId)
+    }
+
     fun updateMovieWithTags(movie: Movie, tagNames: List<String>) = viewModelScope.launch {
         movieDao.update(movie)
         movieTagDao.deleteAllForMovie(movie.id)
