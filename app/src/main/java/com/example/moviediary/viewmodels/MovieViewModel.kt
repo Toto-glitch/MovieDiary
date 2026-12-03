@@ -45,7 +45,7 @@ class MovieViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun getOrCreateGenre(name: String): Genre {
-        val normalizedName = name.trim()
+        val normalizedName = name.trim().replaceFirstChar { it.uppercase() }
 
         require(normalizedName.isNotEmpty()) {
             "Название жанра не может быть пустым"
@@ -64,7 +64,7 @@ class MovieViewModel(app: Application) : AndroidViewModel(app) {
         val newId = genreDao.insert(newGenre)
 
         return newGenre.copy(id = newId)
-    }
+}
 
     fun updateMovieWithTags(movie: Movie, tagNames: List<String>) = viewModelScope.launch {
         movieDao.update(movie)
